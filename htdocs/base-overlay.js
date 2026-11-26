@@ -1,4 +1,5 @@
-import { TemplateOverlay, TemplateOverlayHandler } from "./template-overlay.js";
+const now = parseInt((new URL(import.meta.url)).searchParams.get('t'), 10) || Date.now();
+const { TemplateOverlay, TemplateOverlayHandler } = await import(`./template-overlay.js?t=${now}`);
 
 class LeaderBoard extends TemplateOverlay {
     static FADEIN_CLASS = 'fadein';

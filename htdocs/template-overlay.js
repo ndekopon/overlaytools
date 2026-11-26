@@ -1,11 +1,12 @@
-import {
+const now = parseInt((new URL(import.meta.url)).searchParams.get('t'), 10) || Date.now();
+const {
     calcPoints,
     getAdvancePoints,
     appendToTeamResults,
     resultsToTeamResults,
     setRankParameterToTeamResults,
-} from "./overlay-common.js";
-import { ApexWebAPI } from "./apex-webapi.js";
+} = await import(`./overlay-common.js?t=${now}`);
+const { ApexWebAPI } = await import(`./apex-webapi.js?t=${now}`);
 
 function convertToCamelCase(s) {
     return s.replace(/-([a-z])/g, x => x[1].toUpperCase());
