@@ -13,7 +13,7 @@ body {
     height: 1080px;
     overflow: clip;
     background-color: rgba(0, 0, 0, 0);
-    font-family:'Segoe UI', 'Yu Gothic UI', sans-serif;
+    font-family:'Noto Sans JP', 'Noto Sans', sans-serif;
 }
 
 div#overlays, div#overlays > * {
