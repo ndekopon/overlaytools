@@ -83,11 +83,12 @@ div {
 }
 
 .team-name {
+    --padding-left: 10;
+    --padding-right: 5;
     width: 100%;
     height: 40px;
-    padding-left: 10px;
-    text-wrap: nowrap;
-    overflow: clip;
+    color: black;
+    background-color: white;
 }
 
 .team-single-last-kill-points, .team-single-last-damagedealt {
@@ -103,7 +104,10 @@ div {
 }
 
 .teamplayer-name {
-    padding-left: 10px;
+    --padding-left: 10;
+    --padding-right: 5;
+    width: 100%;
+    height: 30px;
     overflow: clip;
 }
 
