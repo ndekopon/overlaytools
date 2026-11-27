@@ -7,19 +7,17 @@ class TotalResult extends TemplateOverlay {
     }
 
     sortTeamTotalRank(changeinfo = []) {
-        const teams = Object.values(this.teams);
+        const teams = [...this.teams.values()];
         teams.sort((a, b) => {
-            const a_node = a.querySelector('.team-total-rank');
-            const b_node = b.querySelector('.team-total-rank');
-            const a_rank = parseInt(a_node.innerText, 10);
-            const b_rank = parseInt(b_node.innerText, 10);
-            if (a_rank > b_rank) return 1;
-            if (a_rank < b_rank) return -1;
+            const a_v = parseInt(a.dataset.teamTotalRank, 10);
+            const b_v = parseInt(b.dataset.teamTotalRank, 10);
+            if (a_v > b_v) return 1;
+            if (a_v < b_v) return -1;
             return 0;
         });
         const root = this.root.shadowRoot.querySelector('.teams');
         for (const team of teams) {
-            const rank = parseInt(team.querySelector('.team-total-rank').innerText, 10) - 1;
+            const rank = parseInt(team.dataset.teamTotalRank, 10) - 1;
             if (root.children[rank] != team) {
                 root.insertBefore(team, root.children[rank]);
             }

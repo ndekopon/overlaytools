@@ -21,32 +21,24 @@ export class TemplateOverlay {
     static FORCEHIDE_CLASS = "forcehide";
 
     /** @type {string} baseノードのID */
-    id;
-    /** @type {HTMLElement} rootノード */
-    root;
+    id = this.constructor.name.toLowerCase();
+    /** @type {HTMLElement|null} rootノード */
+    root = null;
     /** @type {Array} カスタムタグ一覧 */
-    tags;
-    params;
+    tags = [];
+    params = new Map();
 
     /** 検索用インデックス */
-    teams;
-    teamplayers;
-    players;
-    cameraplayers;
+    teams = new Map();
+    teamplayers = new Map();
+    players = new Map();
+    cameraplayers = new Map();
 
     /**
      * コンストラクタ
      */
     constructor(param = {}) {
-        this.id = this.constructor.name.toLowerCase();
-        this.root = null;
-        this.tags = [];
         this.types = 'types' in param ? param.types : [];
-        this.params = {};
-        this.teams = {};
-        this.teamplayers = {};
-        this.players = {};
-        this.cameraplayers = {};
     }
 
     clear() {
@@ -59,11 +51,21 @@ export class TemplateOverlay {
 
         // 索引のクリア
         for (const target of [this.teams, this.teamplayers, this.players, this.cameraplayers]) {
-            for (var key in target) {
-                if (target.hasOwnProperty(key)) {
-                    delete target[key];
-                }
+            target.clear();
+        }
+    }
+
+    clearPlayers() {
+        // HTMLノードの削除
+        for (const nodes of [this.root.shadowRoot.querySelectorAll('.players')]) {
+            for (const node of nodes) {
+                while (node.firstChild) { node.firstChild.remove(); }
             }
+        }
+
+        // 索引のクリア
+        for (const target of [this.players]) {
+            target.clear();
         }
     }
 
@@ -77,11 +79,7 @@ export class TemplateOverlay {
 
         // 索引のクリア
         for (const target of [this.teamplayers]) {
-            for (var key in target) {
-                if (target.hasOwnProperty(key)) {
-                    delete target[key];
-                }
-            }
+            target.clear();
         }
     }
 
@@ -95,11 +93,7 @@ export class TemplateOverlay {
 
         // 索引のクリア
         for (const target of [this.cameraplayers]) {
-            for (var key in target) {
-                if (target.hasOwnProperty(key)) {
-                    delete target[key];
-                }
-            }
+            target.clear();
         }
     }
 
@@ -164,11 +158,8 @@ export class TemplateOverlay {
         }
 
         this.tags.push(id);
-
-        // ルートに追加
-        const root = document.createElement(id);
-        document.getElementById('overlays').appendChild(root);
-        this.root = root;
+        this.root = document.createElement(id);
+        document.getElementById('overlays').appendChild(this.root);
         return template;
     }
 
@@ -216,7 +207,7 @@ export class TemplateOverlay {
                     }
                 }
             }
-            this.params[id] = params;
+            this.params.set(id, params);
         }
     }
 
@@ -262,51 +253,51 @@ export class TemplateOverlay {
     }
 
     addTeam(teamid, teams) {
-        if (teamid in this.teams) return [this.teams[teamid], false]; // 既に存在する
+        if (this.teams.has(teamid)) return [this.teams.get(teamid), false]; // 既に存在する
         const div = document.getElementById(`overlay-parts`).content.querySelector(`.${this.id}-teams`);
         if (!div) return [null, false];
         const clone = document.importNode(div, true);
         clone.classList.remove(`${this.id}-teams`);
         clone.classList.add('team');
         teams.appendChild(clone);
-        this.teams[teamid] = clone;
+        this.teams.set(teamid, clone);
         return [clone, true];
     }
 
     addTeamPlayer(teamid, playerid, teamplayers) {
-        if (teamid in this.teamplayers && playerid in this.teamplayers[teamid]) return [this.teamplayers[teamid][playerid], false]; // 既に存在する
-        if (!(teamid in this.teamplayers)) this.teamplayers[teamid] = {};
+        if (this.teamplayers.has(teamid) && this.teamplayers.get(teamid).has(playerid)) return [this.teamplayers.get(teamid).get(playerid), false]; // 既に存在する
+        if (!this.teamplayers.has(teamid)) this.teamplayers.set(teamid, new Map());
         const div = document.getElementById(`overlay-parts`).content.querySelector(`.${this.id}-teamplayers`);
         if (!div) return [null, false];
         const clone = document.importNode(div, true);
         clone.classList.remove(`${this.id}-teamplayers`);
         clone.classList.add('teamplayer');
         teamplayers.appendChild(clone);
-        this.teamplayers[teamid][playerid] = clone;
+        this.teamplayers.get(teamid).set(playerid, clone);
         return [clone, true];
     }
 
     addPlayer(playerid, players) {
-        if (playerid in this.players) return [this.players[playerid], false]; // 既に存在する
+        if (this.players.has(playerid)) return [this.players.get(playerid), false]; // 既に存在する
         const div = document.getElementById(`overlay-parts`).content.querySelector(`.${this.id}-players`);
         if (!div) return [null, false];
         const clone = document.importNode(div, true);
         clone.classList.remove(`${this.id}-players`);
         clone.classList.add('player');
         players.appendChild(clone);
-        this.players[playerid] = clone;
+        this.players.set(playerid, clone);
         return [clone, true];
     }
 
     addCameraPlayer(playerid, cameraplayers) {
-        if (playerid in this.cameraplayers) return [this.cameraplayers[playerid], false]; // 既に存在する
+        if (this.cameraplayers.has(playerid)) return [this.cameraplayers.get(playerid), false]; // 既に存在する
         const div = document.getElementById(`overlay-parts`).content.querySelector(`.${this.id}-cameraplayers`);
         if (!div) return [null, false];
         const clone = document.importNode(div, true);
         clone.classList.remove(`${this.id}-cameraplayers`);
         clone.classList.add('cameraplayer');
         cameraplayers.appendChild(clone);
-        this.cameraplayers[playerid] = clone;
+        this.cameraplayers.set(playerid, clone);
         return [clone, true];
     }
 
@@ -324,7 +315,7 @@ export class TemplateOverlay {
     setParam(paramname, paramvalue, dataset = false) {
         const tag = `overlay-${this.id}`;
         if (this.tags.indexOf(tag) < 0) return; // 未サポート
-        if (this.params[tag].indexOf(paramname) < 0) return; // 入力先なし
+        if (!this.params.has(tag) || this.params.get(tag).indexOf(paramname) < 0) return; // 入力先なし
 
         for (const target of this.root.shadowRoot.querySelectorAll(`.${paramname}`)) {
             this.setDatasetAndInnerText(target, paramname, paramvalue, dataset);
@@ -334,7 +325,7 @@ export class TemplateOverlay {
     setTeamParam(teamid, paramname, paramvalue, dataset = false) {
         const tag_teams = `${this.id}-teams`;
         if (this.tags.indexOf(tag_teams) < 0) return; // 未サポート
-        if (this.params[tag_teams].indexOf(paramname) < 0) return; // 入力先なし
+        if (!this.params.has(tag_teams) || this.params.get(tag_teams).indexOf(paramname) < 0) return; // 入力先なし
 
         const teams = this.root.shadowRoot.querySelector(`.teams`);
         if (!teams) return;
@@ -360,7 +351,7 @@ export class TemplateOverlay {
         const tag_teamplayers = `${this.id}-teamplayers`;
         if (this.tags.indexOf(tag_teams) < 0) return; // 未サポート
         if (this.tags.indexOf(tag_teamplayers) < 0) return; // 未サポート
-        if (this.params[tag_teamplayers].indexOf(paramname) < 0) return; // 入力先なし
+        if (!this.params.has(tag_teamplayers) || this.params.get(tag_teamplayers).indexOf(paramname) < 0) return; // 入力先なし
 
         const teams = this.root.shadowRoot.querySelector(`.teams`);
         if (!teams) return;
@@ -394,7 +385,7 @@ export class TemplateOverlay {
     setPlayerParam(playerid, paramname, paramvalue, dataset = false) {
         const tag_players = `${this.id}-players`;
         if (this.tags.indexOf(tag_players) < 0) return; // 未サポート
-        if (this.params[tag_players].indexOf(paramname) < 0) return; // 入力先なし
+        if (!this.params.has(tag_players) || this.params.get(tag_players).indexOf(paramname) < 0) return; // 入力先なし
 
         const players = this.root.shadowRoot.querySelector(`.players`);
         if (!players) return;
@@ -418,7 +409,7 @@ export class TemplateOverlay {
     setCameraPlayerParam(playerid, paramname, paramvalue, dataset = false) {
         const tag_cameraplayers = `${this.id}-cameraplayers`;
         if (this.tags.indexOf(tag_cameraplayers) < 0) return; // 未サポート
-        if (this.params[tag_cameraplayers].indexOf(paramname) < 0) return; // 入力先なし
+        if (!this.params.has(tag_cameraplayers) || this.params.get(tag_cameraplayers).indexOf(paramname) < 0) return; // 入力先なし
 
         const cameraplayers = this.root.shadowRoot.querySelector(`.cameraplayers`);
         if (!cameraplayers) return;
@@ -440,38 +431,40 @@ export class TemplateOverlay {
     }
 
     addTeamClass(teamid, classname) {
-        if (teamid in this.teams) {
-            this.teams[teamid].classList.add(classname);
+        const team = this.teams.get(teamid);
+        if (team) {
+            team.classList.add(classname);
         }
     }
 
     removeTeamClass(teamid, classname) {
-        if (teamid in this.teams) {
-            this.teams[teamid].classList.remove(classname);
+        const team = this.teams.get(teamid);
+        if (team) {
+            team.classList.remove(classname);
         }
     }
 
     addHide() {
-        if (this.root == null) return false;
+        if (!this.root) return false;
         if (this.root.classList.contains(TemplateOverlay.HIDE_CLASS)) return false;
         this.root.classList.add(TemplateOverlay.HIDE_CLASS);
         return true;
     }
 
     removeHide() {
-        if (this.root == null) return false;
+        if (!this.root) return false;
         if (!this.root.classList.contains(TemplateOverlay.HIDE_CLASS)) return false;
         this.root.classList.remove(TemplateOverlay.HIDE_CLASS);
         return true;
     }
 
     addForceHide() {
-        if (this.root == null) return false;
+        if (!this.root) return;
         this.root.classList.add(TemplateOverlay.FORCEHIDE_CLASS);
     }
 
     removeForceHide() {
-        if (this.root == null) return;
+        if (!this.root) return;
         this.root.classList.remove(TemplateOverlay.FORCEHIDE_CLASS);
     }
 

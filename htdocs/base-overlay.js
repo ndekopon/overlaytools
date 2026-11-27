@@ -30,15 +30,16 @@ class LeaderBoard extends TemplateOverlay {
      */
     #countAlives() {
         let alives = 0;
-        for (const teamid of Object.keys(this.teams)) {
+        for (const teamid of this.teams.keys()) {
             if (this.#isAlive(teamid)) alives++;
         }
         return alives;
     }
 
     #isAlive(teamid) {
-        const exists = this.teams[teamid].classList.contains('team-exists');
-        const eliminate = this.teams[teamid].classList.contains('team-squad-eliminate');
+        const team = this.teams.get(teamid);
+        const exists = team.classList.contains('team-exists');
+        const eliminate = team.classList.contains('team-squad-eliminate');
         return (exists && !eliminate);
     }
 
@@ -106,7 +107,7 @@ class LeaderBoard extends TemplateOverlay {
         if (alives > this.#shownum) {
             if (this.#timerid >= 0) return; // 既にアニメーション開始済
             // 全て隠す
-            for (const [_, team] of Object.entries(this.teams)) {
+            for (const [teamid, team] of this.teams) {
                 team.classList.add(TemplateOverlay.HIDE_CLASS);
             }
             this.#alivesonly = false;
@@ -129,7 +130,7 @@ class LeaderBoard extends TemplateOverlay {
                 this.#alivesonly = true;
             }
             if (this.#alivesonly) {
-                for (const [teamid, team] of Object.entries(this.teams)) {
+                for (const [teamid, team] of this.teams) {
                     if (this.#isAlive(teamid)) {
                         team.classList.remove(TemplateOverlay.HIDE_CLASS);
                     } else {
@@ -143,20 +144,18 @@ class LeaderBoard extends TemplateOverlay {
     sortTeamTotalRank(changeinfo = []) {
         this.#check();
         this.#delaysort.push(...changeinfo);
-        const teams = Object.values(this.teams);
+        const teams = [...this.teams.values()];
         teams.sort((a, b) => {
-            const a_node = a.querySelector('.team-total-rank');
-            const b_node = b.querySelector('.team-total-rank');
-            const a_rank = parseInt(a_node.innerText, 10);
-            const b_rank = parseInt(b_node.innerText, 10);
-            if (a_rank > b_rank) return 1;
-            if (a_rank < b_rank) return -1;
+            const a_v = parseInt(a.dataset.teamTotalRank, 10);
+            const b_v = parseInt(b.dataset.teamTotalRank, 10);
+            if (a_v > b_v) return 1;
+            if (a_v < b_v) return -1;
             return 0;
         });
 
         const root = this.root.shadowRoot.querySelector('.teams');
         for (const team of teams) {
-            const rank = parseInt(team.querySelector('.team-total-rank').innerText, 10) - 1;
+            const rank = parseInt(team.dataset.teamTotalRank, 10) - 1;
             if (root.children[rank] != team) {
                 root.insertBefore(team, root.children[rank]);
             }
@@ -188,7 +187,7 @@ class LeaderBoard extends TemplateOverlay {
                 }
             }
         } else {
-            for (const [teamid, team] of Object.entries(this.teams)) {
+            for (const [teamid, team] of this.teams) {
                 if (this.#isAlive(teamid)) {
                     team.classList.remove(LeaderBoard.HIDE_CLASS);
                 } else {
@@ -213,29 +212,30 @@ class MapLeaderBoard extends TemplateOverlay {
     }
 
     sortTeamTotalRank(changeinfo = []) {
-        const teams = Object.values(this.teams);
+        const teams = [...this.teams.values()];
         teams.sort((a, b) => {
-            const a_node = a.querySelector('.team-total-rank');
-            const b_node = b.querySelector('.team-total-rank');
-            const a_rank = parseInt(a_node.innerText, 10);
-            const b_rank = parseInt(b_node.innerText, 10);
-            if (a_rank > b_rank) return 1;
-            if (a_rank < b_rank) return -1;
+            const a_v = parseInt(a.dataset.teamTotalRank, 10);
+            const b_v = parseInt(b.dataset.teamTotalRank, 10);
+            if (a_v > b_v) return 1;
+            if (a_v < b_v) return -1;
             return 0;
         });
 
         const root = this.root.shadowRoot.querySelector('.teams');
         for (const team of teams) {
-            const rank = parseInt(team.querySelector('.team-total-rank').innerText, 10) - 1;
+            const rank = parseInt(team.dataset.teamTotalRank, 10) - 1;
             if (root.children[rank] != team) {
                 root.insertBefore(team, root.children[rank]);
             }
         }
 
         for (const x of changeinfo) {
-            if (x.changed && x.id in this.teams) {
-                this.teams[x.id].classList.remove(MapLeaderBoard.CHANGED_CLASS);
-                this.teams[x.id].classList.add(MapLeaderBoard.CHANGED_CLASS);
+            if (x.changed) {
+                const team = this.teams.get(x.id);
+                if (team) {
+                    team.classList.remove(MapLeaderBoard.CHANGED_CLASS);
+                    team.classList.add(MapLeaderBoard.CHANGED_CLASS);
+                }
             }
         }
     }

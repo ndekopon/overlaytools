@@ -8,19 +8,17 @@ class SingleResultDetail extends TemplateOverlay {
     }
 
     sortTeamSingleResultPlacement() {
-        const teams = Object.values(this.teams);
+        const teams = [...this.teams.values()];
         teams.sort((a, b) => {
-            const a_node = a.querySelector('.team-single-last-placement');
-            const b_node = b.querySelector('.team-single-last-placement');
-            const a_rank = parseInt(a_node.innerText, 10);
-            const b_rank = parseInt(b_node.innerText, 10);
-            if (a_rank > b_rank) return 1;
-            if (a_rank < b_rank) return -1;
+            const a_v = parseInt(a.dataset.teamSingleLastPlacement, 10);
+            const b_v = parseInt(b.dataset.teamSingleLastPlacement, 10);
+            if (a_v > b_v) return 1;
+            if (a_v < b_v) return -1;
             return 0;
         });
         const root = this.root.shadowRoot.querySelector('.teams');
         for (const team of teams) {
-            const rank = parseInt(team.querySelector('.team-single-last-placement').innerText, 10) - 1;
+            const rank = parseInt(team.dataset.teamSingleLastPlacement, 10) - 1;
             if (root.children[rank] != team) {
                 root.insertBefore(team, root.children[rank]);
             }
