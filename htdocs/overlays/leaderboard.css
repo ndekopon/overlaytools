@@ -140,10 +140,6 @@
     animation: 0.3s fadeout-animation forwards;
 }
 
-.changed {
-    animation: 0.3s changed-animation forwards;
-}
-
 @keyframes fadein-animation {
     from {
         opacity: 0.0;
@@ -155,11 +151,5 @@
     to {
         opacity: 0.0;
         transform: translateY(-50%);
-    }
-}
-
-@keyframes changed-animation {
-    from {
-        background-color: rgb(255, 255, 255);
     }
 }

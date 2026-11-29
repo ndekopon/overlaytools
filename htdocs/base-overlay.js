@@ -4,59 +4,69 @@ const { TemplateOverlay, TemplateOverlayHandler } = await import(`./template-ove
 class LeaderBoard extends TemplateOverlay {
     static FADEIN_CLASS = 'fadein';
     static FADEOUT_CLASS = 'fadeout';
-    static CHANGED_CLASS = 'changed';
-    #currentshowindex;
-    #nextshowindex;
-    #timerid;
+    static CONFIRMED_CLASS = 'confirmed';
+    #currentshowindex = 0;
+    #nextshowindex = 0;
+    #timerid = -1;
     #shownum;
-    #showinterval;
-    #alivesonly;
-    #delaysort;
+    #showinterval = 5000;
+    #alivesonly = false;
 
     constructor(shownum = 4) {
         super({ types: ["view-live"] });
-        this.#timerid = -1;
-        this.#currentshowindex = 0;
-        this.#nextshowindex = 0;
         this.#shownum = shownum;
-        this.#showinterval = 5000;
-        this.#alivesonly = false;
-        this.#delaysort = [];
     }
 
-    /**
-     * 現在の生存チーム数を取得
-     * @returns {number} 生存しているチーム数
-     */
     #countAlives() {
         let alives = 0;
-        for (const teamid of this.teams.keys()) {
-            if (this.#isAlive(teamid)) alives++;
+        for (const [_, team] of this.teams) {
+            if (this.#isAlive(team)) alives++;
         }
         return alives;
     }
 
-    #isAlive(teamid) {
-        const team = this.teams.get(teamid);
+    #isAlive(team) {
+        if (!team) return false;
         const exists = team.classList.contains('team-exists');
         const eliminate = team.classList.contains('team-squad-eliminate');
         return (exists && !eliminate);
     }
 
     #startFadeIn() {
-        const children = this.root.shadowRoot.querySelector('.teams').children;
+        // 初回フェードインの場合
+        if (this.#nextshowindex == 0) {
+            this.#sort();
+            // alivesonlyへの切り替えチェック
+            const alives = this.#countAlives();
+            if (alives <= this.#shownum) {
+                this.#changeToAlivesOnly();
+                return;
+            }
+        }
+
+        // 配列を作成
+        const children = [];
+        for (const team of this.root.shadowRoot.querySelector('.teams').children) {
+            if (!team.classList.contains(LeaderBoard.CONFIRMED_CLASS)) {
+                children.push(team);
+            }
+        }
         const length = children.length;
+
+        // フェードイン実行
         this.#currentshowindex = this.#nextshowindex;
         let start = this.#currentshowindex;
+        let viewindex = 0;
         for (let i = start; i < length && i < start + this.#shownum; ++i) {
-            children[i].classList.remove(LeaderBoard.CHANGED_CLASS);
             children[i].classList.add(LeaderBoard.FADEIN_CLASS);
             children[i].classList.remove(LeaderBoard.HIDE_CLASS);
+            children[i].dataset.viewIndex = viewindex;
             this.#nextshowindex++;
+            viewindex++;
         }
         if (this.#nextshowindex >= length) this.#nextshowindex = 0;
 
-        // FadeIn終了
+        // FadeIn終了を予約
         this.#timerid = setTimeout(() => {
             this.#endFadeIn();
         }, 300); // 300ms
@@ -74,11 +84,10 @@ class LeaderBoard extends TemplateOverlay {
     }
 
     #startFadeOut() {
-        const children = this.root.shadowRoot.querySelector('.teams').children;
-        for (const node of children) {
-            if (!node.classList.contains(LeaderBoard.HIDE_CLASS)) {
-                node.classList.remove(LeaderBoard.CHANGED_CLASS);
-                node.classList.add(LeaderBoard.FADEOUT_CLASS);
+        // 表示されているものは全てフェードアウト
+        for (const [teamid, team] of this.teams) {
+            if (!team.classList.contains(LeaderBoard.HIDE_CLASS)) {
+                team.classList.add(LeaderBoard.FADEOUT_CLASS);
             }
         }
         // FadeOut終了
@@ -88,62 +97,83 @@ class LeaderBoard extends TemplateOverlay {
     }
 
     #endFadeOut() {
-        for (const node of this.root.shadowRoot.querySelectorAll(`.${LeaderBoard.FADEOUT_CLASS}`)) {
-            node.classList.add(LeaderBoard.HIDE_CLASS);
-            node.classList.remove(LeaderBoard.FADEOUT_CLASS);
+        // 全て隠す
+        for (const [teamid, team] of this.teams) {
+            team.classList.add(LeaderBoard.HIDE_CLASS);
+            team.classList.remove(LeaderBoard.FADEOUT_CLASS);
         }
+
         // FadeIn予約
         this.#timerid = setTimeout(() => {
+            if (this.#nextshowindex == 0) {
+                this.#endFinalFadeOut();
+            }
             this.#startFadeIn();
         }, 0);
     }
 
-    setSquadEliminate(placement, teamid, teamname, init) {
-        this.#check();
+    #endFinalFadeOut() {
+        this.#confirm();
     }
 
-    #check() {
+    #changeToAlivesOnly() {
+        this.#alivesonly = true;
+        if (this.#alivesonly) {
+            this.#sort();
+            // 配列を作成
+            const children = [...this.root.shadowRoot.querySelector('.teams').children];
+            let viewindex = 0;
+            for (const node of children) {
+                if (this.#isAlive(node)) {
+                    node.classList.add(LeaderBoard.FADEIN_CLASS);
+                    node.classList.remove(LeaderBoard.HIDE_CLASS);
+                    node.dataset.viewIndex = viewindex;
+                    viewindex++;
+                } else {
+                    node.classList.add(LeaderBoard.HIDE_CLASS);
+                }
+            }
+        }
+        // 1秒後に再チェックする
+        this.#timerid = setTimeout(this.#checkChangeToFadeInOut.bind(this), 1000);
+    }
+
+    #changeToFadeInOut() {
+        // 全て隠す
+        for (const [_, team] of this.teams) {
+            team.classList.add(LeaderBoard.HIDE_CLASS);
+            team.classList.remove(LeaderBoard.FADEIN_CLASS); // 全部クリア
+            team.classList.remove(LeaderBoard.FADEOUT_CLASS); // 全部クリア
+        }
+        this.#alivesonly = false;
+        this.#currentshowindex = 0;
+        this.#nextshowindex = 0;
+        this.#startFadeIn();
+    }
+
+    #checkChangeToFadeInOut() {
         const alives = this.#countAlives();
         if (alives > this.#shownum) {
-            if (this.#timerid >= 0) return; // 既にアニメーション開始済
-            // 全て隠す
-            for (const [teamid, team] of this.teams) {
-                team.classList.add(TemplateOverlay.HIDE_CLASS);
-            }
-            this.#alivesonly = false;
-            this.#currentshowindex = 0;
-            this.#nextshowindex = 0;
-            this.#startFadeIn();
+            this.#changeToFadeInOut();
         } else {
-            if (this.#timerid >= 0) {
-                clearTimeout(this.#timerid);
-                this.#timerid = -1;
-            }
-            // アニメーション用クラスの削除
-            for (const node of this.root.shadowRoot.querySelectorAll(`.${LeaderBoard.FADEIN_CLASS}`)) {
-                node.classList.remove(LeaderBoard.FADEIN_CLASS);
-            }
-            for (const node of this.root.shadowRoot.querySelectorAll(`.${LeaderBoard.FADEOUT_CLASS}`)) {
-                node.classList.remove(LeaderBoard.FADEOUT_CLASS);
-            }
+            this.#timerid = setTimeout(this.#checkChangeToFadeInOut.bind(this), 1000);
+        }
+    }
+
+    #checkFirst() {
+        if (this.#timerid >= 0) return; // 既にアニメーション開始済
+        const alives = this.#countAlives();
+
+        if (alives > this.#shownum) {
+            this.#changeToFadeInOut();
+        } else {
             if (!this.#alivesonly) {
-                this.#alivesonly = true;
-            }
-            if (this.#alivesonly) {
-                for (const [teamid, team] of this.teams) {
-                    if (this.#isAlive(teamid)) {
-                        team.classList.remove(TemplateOverlay.HIDE_CLASS);
-                    } else {
-                        team.classList.add(TemplateOverlay.HIDE_CLASS);
-                    }
-                }
+                this.#changeToAlivesOnly();
             }
         }
     }
 
-    sortTeamTotalRank(changeinfo = []) {
-        this.#check();
-        this.#delaysort.push(...changeinfo);
+    #sort() {
         const teams = [...this.teams.values()];
         teams.sort((a, b) => {
             const a_v = parseInt(a.dataset.teamTotalRank, 10);
@@ -160,47 +190,30 @@ class LeaderBoard extends TemplateOverlay {
                 root.insertBefore(team, root.children[rank]);
             }
         }
+    }
 
-        // フェードイン・アウト中は何もしない
-        if (this.root.shadowRoot.querySelector(`.${LeaderBoard.FADEIN_CLASS}`)) return;
-        if (this.root.shadowRoot.querySelector(`.${LeaderBoard.FADEOUT_CLASS}`)) return;
-
-        if (this.#alivesonly == false) {
-            const children = this.root.shadowRoot.querySelector('.teams').children;
-            let start = this.#currentshowindex;
-            for (let i = 0; i < children.length; ++i) {
-                if (start <= i && i < start + this.#shownum) {
-                    // 表示
-                    children[i].classList.remove(LeaderBoard.HIDE_CLASS);
-                    const teamid = parseInt(children[i].dataset.teamId, 10) - 1;
-                    if (this.#delaysort.find(x => x.id == teamid && x.changed)) {
-                        children[i].classList.remove(LeaderBoard.FADEIN_CLASS);
-                        children[i].classList.remove(LeaderBoard.CHANGED_CLASS);
-                        children[i].classList.add(LeaderBoard.CHANGED_CLASS);
-                    }
+    #confirm() {
+        // eliminatedがついたチームにconfirmedフラグを付ける
+        for (const [_, team] of this.teams) {
+            if (team.classList.contains('team-squad-eliminate')) {
+                team.classList.add(LeaderBoard.CONFIRMED_CLASS);
+            } else {
+                if (team.classList.contains('team-exists')) {
+                    team.classList.remove(LeaderBoard.CONFIRMED_CLASS);
                 } else {
-                    // 隠す
-                    children[i].classList.remove(LeaderBoard.FADEIN_CLASS);
-                    children[i].classList.remove(LeaderBoard.FADEOUT_CLASS);
-                    children[i].classList.remove(LeaderBoard.CHANGED_CLASS);
-                    children[i].classList.add(LeaderBoard.HIDE_CLASS);
+                    team.classList.add(LeaderBoard.CONFIRMED_CLASS);
                 }
             }
-        } else {
-            for (const [teamid, team] of this.teams) {
-                if (this.#isAlive(teamid)) {
-                    team.classList.remove(LeaderBoard.HIDE_CLASS);
-                } else {
-                    team.classList.add(LeaderBoard.HIDE_CLASS);
-                }
-            } 
         }
-        this.#delaysort.splice(0);
+    }
+
+    sortTeamTotalRank(changeinfo = []) {
+        this.#checkFirst();
     }
 
     removeHide() {
         if (super.removeHide()) {
-            this.#check();
+            this.#checkFirst();
         }
     }
 }
